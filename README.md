@@ -1,0 +1,178 @@
+# Lead Scraper
+
+Este programa pega uma lista de empresas que você exporta do **Apollo** e, para
+cada uma, procura na internet quem são os **sócios (os decisores)** daquela
+empresa. No final, ele entrega uma planilha pronta (`decisores.csv`) com o nome
+da empresa, o nome dos sócios, o site e a cidade — tudo organizado para você
+importar no seu CRM ou abrir no Excel/Google Sheets.
+
+Em resumo: **você dá uma lista de empresas, ele devolve a mesma lista com os donos/sócios de cada uma.**
+
+> Você **não precisa saber programar** para usar. É só seguir o passo a passo
+> abaixo na ordem.
+
+---
+
+## O que você vai fazer (visão geral)
+
+1. Instalar o **Python** (uma única vez no computador).
+2. Exportar a lista de empresas do **Apollo** e salvar como `apollo.csv` na pasta do projeto.
+3. Rodar **um único comando** que faz todo o resto sozinho.
+4. Pegar o resultado no arquivo `decisores.csv`.
+
+Cada passo está explicado em detalhes a seguir.
+
+---
+
+## Passo 1 — Instalar o Python
+
+O programa precisa do **Python 3** instalado no computador. Você só faz isso uma vez.
+
+- **Windows:** baixe em <https://www.python.org/downloads/windows/>, abra o
+  instalador e, **importante**, marque a caixinha **"Add Python to PATH"** na
+  primeira tela antes de clicar em *Install*.
+- **macOS (Mac):** baixe em <https://www.python.org/downloads/macos/> e instale
+  normalmente (abrir o `.pkg` e ir clicando em *Continuar*).
+
+Para conferir se deu certo, abra o terminal e digite:
+
+```bash
+python3 --version
+```
+
+Se aparecer algo como `Python 3.12.0`, está tudo certo.
+
+> **Como abrir o terminal?**
+> - **Windows:** abra o programa **Git Bash** (baixe em <https://git-scm.com/downloads> se não tiver) — ele é o terminal recomendado aqui.
+> - **Mac:** aperte `Cmd + Espaço`, digite **Terminal** e tecle Enter.
+
+---
+
+## Passo 2 — Exportar a lista do Apollo
+
+1. No aplicativo/site do **Apollo**, selecione as empresas que você quer e use a
+   opção de **exportar** a lista (export to CSV).
+2. O Apollo vai baixar um arquivo `.csv` (geralmente com um nome comprido).
+3. **Renomeie esse arquivo para exatamente `apollo.csv`** e coloque-o **dentro
+   da pasta deste projeto** (a mesma pasta onde está este README).
+
+> ⚠️ O nome precisa ser **`apollo.csv`**, tudo minúsculo. Se o nome estiver
+> diferente, o programa não vai encontrar a lista e vai avisar você.
+
+> 💡 Já existe um `apollo.csv` de exemplo na pasta. Basta substituí-lo pelo seu.
+
+---
+
+## Passo 3 — Rodar o programa
+
+Abra o terminal **dentro da pasta do projeto** e rode:
+
+```bash
+./run.sh
+```
+
+Pronto. Esse comando faz **tudo automaticamente**: prepara o ambiente, instala o
+que for necessário (na primeira vez demora alguns minutos) e executa o programa.
+Você vai ver uma barrinha de progresso enquanto ele trabalha.
+
+> **No Windows**, rode o `./run.sh` dentro do **Git Bash** (não no Prompt de
+> Comando comum).
+
+> **Como abrir o terminal já na pasta certa?**
+> - **Windows (Git Bash):** abra a pasta do projeto no Explorador de Arquivos,
+>   clique com o botão direito em um espaço vazio e escolha **"Git Bash Here"**.
+> - **Mac:** no Finder, clique com o botão direito na pasta do projeto e escolha
+>   **"Novo Terminal na Pasta"**.
+
+---
+
+## Passo 4 — Pegar o resultado
+
+Quando terminar, vai aparecer no terminal uma mensagem como:
+
+```
+decisores.csv salvo com 42 linha(s).
+```
+
+O arquivo **`decisores.csv`** estará na pasta do projeto. É só abrir no Excel ou
+no Google Sheets. Ele tem:
+
+- **Nome Empresa** — o nome da empresa.
+- **Decisor** — o nome do sócio encontrado.
+- **Sites** — o site da empresa.
+- **Cidade/UF** — a cidade da empresa.
+
+As outras colunas (Telefone, Email, Status, etc.) ficam **em branco de
+propósito**, prontas para você preencher do seu jeito.
+
+> Se uma empresa tiver vários sócios, ela aparece em **várias linhas** (uma por
+> sócio). Se nenhum sócio for encontrado, a empresa ainda aparece, mas com a
+> coluna *Decisor* vazia.
+
+---
+
+## Perguntas comuns
+
+**Apareceu um erro dizendo que o arquivo não foi encontrado. O que faço?**
+Provavelmente o `apollo.csv` não está com esse nome exato ou não está na pasta
+certa. O programa avisa qual arquivo está faltando — confira o nome e o local
+(veja o Passo 2).
+
+**Por que está demorando?**
+Para cada empresa o programa faz uma busca na internet e espera alguns segundos
+de propósito, para não ser bloqueado pelo Google. Listas grandes naturalmente
+demoram mais. É só deixar rodando.
+
+**Não achou os sócios de algumas empresas. Por quê?**
+Nem toda empresa tem uma página pública com os sócios, ou o nome/cidade pode não
+bater exatamente. Nesses casos a empresa entra na planilha com o campo *Decisor*
+vazio.
+
+**Posso usar minha própria lista, com outro nome de arquivo?**
+Pode. Veja a seção *Configuração avançada* abaixo.
+
+---
+
+## Configuração avançada (opcional)
+
+> Esta parte é **opcional** e voltada para quem quer ajustar detalhes. Se você só
+> quer rodar o programa, pode ignorar.
+
+As opções ficam num arquivo de texto chamado `.env` (que o `run.sh` cria
+sozinho a partir do modelo [`.env_example`](.env_example)). As principais:
+
+| Opção | Padrão | O que faz |
+| --- | --- | --- |
+| `INPUT_CSV` | `apollo.csv` | Nome do arquivo de entrada (sua lista de empresas). |
+| `OUTPUT_CSV` | `decisores.csv` | Nome do arquivo de resultado. |
+| `LINKS_POR_EMPRESA` | `3` | Quantos resultados do Google testar por empresa. |
+| `GOOGLE_DELAY_MS` | `2000` | Pausa (em milissegundos) entre buscas, para evitar bloqueio. |
+| `HEADLESS` | `true` | Coloque `false` para **ver** o navegador trabalhando (útil para entender o que está acontecendo). |
+
+Os demais parâmetros estão explicados com comentários dentro do
+[`.env_example`](.env_example).
+
+Se o Google começar a pedir CAPTCHA ou bloquear as buscas, tente **aumentar** o
+`GOOGLE_DELAY_MS` (por exemplo, para `4000`) ou rodar com `HEADLESS=false`.
+
+---
+
+## Como funciona por dentro (para curiosos)
+
+O fluxo, no arquivo [`main.py`](main.py), tem 3 etapas:
+
+1. **Busca no Google** — para cada empresa, pesquisa `"<nome da empresa> cnpj econodata"` e guarda os primeiros links.
+2. **Extração no Econodata** — abre cada link e extrai os sócios. Só aceita o resultado quando: o nome da empresa confere, a cidade aparece no endereço da sede, e a página realmente lista sócios.
+3. **Geração da planilha** — monta o `decisores.csv` seguindo as colunas do modelo `template.csv`.
+
+### Arquivos do projeto
+
+| Arquivo | Para que serve |
+| --- | --- |
+| [`main.py`](main.py) | O programa em si. |
+| [`run.sh`](run.sh) | O comando que instala tudo e executa (você usa este). |
+| [`requirements.txt`](requirements.txt) | Lista de componentes que o programa precisa. |
+| [`.env_example`](.env_example) | Modelo das configurações. |
+| `apollo.csv` | **Entrada** — sua lista de empresas (você fornece). |
+| `template.csv` | Modelo com as colunas da planilha final. |
+| `decisores.csv` | **Saída** — o resultado gerado pelo programa. |

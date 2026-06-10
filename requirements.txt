@@ -1,0 +1,4 @@
+pandas==2.3.3
+playwright==1.60.0
+tqdm==4.68.2
+python-dotenv==1.0.1
