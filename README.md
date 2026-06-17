@@ -43,7 +43,10 @@ python3 --version
 Se aparecer algo como `Python 3.12.0`, está tudo certo.
 
 > **Como abrir o terminal?**
-> - **Windows:** abra o programa **Git Bash** (baixe em <https://git-scm.com/downloads> se não tiver) — ele é o terminal recomendado aqui.
+> - **Windows:** aperte a tecla `Windows`, digite **Prompt de Comando** e
+>   tecle Enter. (No Passo 3 você vai usar o `run.bat` com duplo clique, então
+>   nem vai precisar digitar comandos — esse teste aqui é só para confirmar
+>   que o Python foi instalado corretamente.)
 > - **Mac:** aperte `Cmd + Espaço`, digite **Terminal** e tecle Enter.
 
 ---
@@ -65,24 +68,52 @@ Se aparecer algo como `Python 3.12.0`, está tudo certo.
 
 ## Passo 3 — Rodar o programa
 
-Abra o terminal **dentro da pasta do projeto** e rode:
+A forma de rodar depende do sistema operacional do seu computador. Use **uma
+das duas seções abaixo** — a que combina com o seu computador — e ignore a
+outra.
 
-```bash
-./run.sh
-```
+### 🪟 Windows
 
-Pronto. Esse comando faz **tudo automaticamente**: prepara o ambiente, instala o
-que for necessário (na primeira vez demora alguns minutos) e executa o programa.
-Você vai ver uma barrinha de progresso enquanto ele trabalha.
+Basta dar **duplo clique** no arquivo **`run.bat`**, que está na pasta do
+projeto.
 
-> **No Windows**, rode o `./run.sh` dentro do **Git Bash** (não no Prompt de
-> Comando comum).
+Uma janela preta (o terminal do Windows) vai abrir e mostrar o programa
+trabalhando. Na primeira vez ele demora alguns minutos, porque está instalando
+tudo o que é necessário; nas próximas vezes é bem mais rápido.
 
-> **Como abrir o terminal já na pasta certa?**
-> - **Windows (Git Bash):** abra a pasta do projeto no Explorador de Arquivos,
->   clique com o botão direito em um espaço vazio e escolha **"Git Bash Here"**.
-> - **Mac:** no Finder, clique com o botão direito na pasta do projeto e escolha
->   **"Novo Terminal na Pasta"**.
+> ⚠️ Se aparecer um aviso azul do Windows dizendo **"O Windows protegeu o
+> computador"** (SmartScreen), clique em **"Mais informações"** e depois em
+> **"Executar assim mesmo"**. Isso acontece porque o arquivo não tem uma
+> "assinatura digital" paga, mas o script é seguro — ele só instala o
+> programa e o executa.
+
+Quando o programa terminar, a janela vai mostrar a mensagem de conclusão e
+esperar você apertar uma tecla antes de fechar — assim dá tempo de ler o que
+aconteceu.
+
+> 💡 **Não use** o arquivo `run.sh` no Windows. Esse é só para Mac e Linux,
+> conforme explicado na seção seguinte.
+
+### 🍎🐧 Mac e Linux
+
+1. Abra o terminal **dentro da pasta do projeto**:
+   - **Mac:** no Finder, clique com o botão direito na pasta do projeto e
+     escolha **"Novo Terminal na Pasta"**.
+   - **Linux:** abra o gerenciador de arquivos, clique com o botão direito na
+     pasta do projeto e escolha a opção equivalente a **"Abrir terminal
+     aqui"** (o nome varia um pouco entre as distribuições).
+2. Rode o comando:
+
+   ```bash
+   ./run.sh
+   ```
+
+Pronto. Esse comando faz **tudo automaticamente**: prepara o ambiente, instala
+o que for necessário (na primeira vez demora alguns minutos) e executa o
+programa. Você vai ver uma barrinha de progresso enquanto ele trabalha.
+
+> 💡 **Não use** o arquivo `run.bat` no Mac/Linux. Esse é só para Windows,
+> conforme explicado na seção anterior.
 
 ---
 
@@ -138,8 +169,9 @@ Pode. Veja a seção *Configuração avançada* abaixo.
 > Esta parte é **opcional** e voltada para quem quer ajustar detalhes. Se você só
 > quer rodar o programa, pode ignorar.
 
-As opções ficam num arquivo de texto chamado `.env` (que o `run.sh` cria
-sozinho a partir do modelo [`.env_example`](.env_example)). As principais:
+As opções ficam num arquivo de texto chamado `.env` (que o `run.bat` no
+Windows, ou o `run.sh` no Mac/Linux, cria sozinho a partir do modelo
+[`.env_example`](.env_example)). As principais:
 
 | Opção | Padrão | O que faz |
 | --- | --- | --- |
@@ -170,7 +202,8 @@ O fluxo, no arquivo [`main.py`](main.py), tem 3 etapas:
 | Arquivo | Para que serve |
 | --- | --- |
 | [`main.py`](main.py) | O programa em si. |
-| [`run.sh`](run.sh) | O comando que instala tudo e executa (você usa este). |
+| [`run.bat`](run.bat) | O comando que instala tudo e executa **no Windows** (dê duplo clique). |
+| [`run.sh`](run.sh) | O comando que instala tudo e executa **no Mac/Linux**. |
 | [`requirements.txt`](requirements.txt) | Lista de componentes que o programa precisa. |
 | [`.env_example`](.env_example) | Modelo das configurações. |
 | `apollo.csv` | **Entrada** — sua lista de empresas (você fornece). |
