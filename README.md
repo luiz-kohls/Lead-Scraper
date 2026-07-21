@@ -17,7 +17,7 @@ Em resumo: **você dá uma lista de empresas, ele devolve a mesma lista com os d
 
 1. Instalar o **Python** (uma única vez no computador).
 2. Exportar a lista de empresas do **Apollo** e salvar como `apollo.csv` na pasta do projeto.
-3. Rodar **um único comando** que faz todo o resto sozinho.
+3. Rodar pelo terminal (**modo antigo**) ou abrir a interface grafica (**modo novo**).
 4. Pegar o resultado no arquivo `decisores.csv`.
 
 Cada passo está explicado em detalhes a seguir.
@@ -71,6 +71,34 @@ Se aparecer algo como `Python 3.12.0`, está tudo certo.
 A forma de rodar depende do sistema operacional do seu computador. Use **uma
 das duas seções abaixo** — a que combina com o seu computador — e ignore a
 outra.
+
+### Interface grafica (recomendado)
+
+Agora o projeto tambem possui uma tela em **CustomTkinter** com:
+
+- seletor para o **arquivo de input**;
+- seletor para o **arquivo de template**;
+- seletor para o **arquivo de output**;
+- exibicao do caminho/nome de cada arquivo selecionado;
+- botao para executar o pipeline completo com progresso por etapa.
+
+Os 3 caminhos sao carregados automaticamente do `.env` ao abrir a interface,
+mas podem ser alterados pelos seletores antes da execucao.
+
+#### Windows
+
+Use **duplo clique** em `run_gui.bat`.
+
+#### Mac e Linux
+
+No terminal, rode:
+
+```bash
+./run_gui.sh
+```
+
+> Se preferir o fluxo anterior por terminal, continue usando `run.bat` (Windows)
+> ou `run.sh` (Mac/Linux).
 
 ### 🪟 Windows
 
@@ -197,13 +225,63 @@ O fluxo, no arquivo [`main.py`](main.py), tem 3 etapas:
 2. **Extração no Econodata** — abre cada link e extrai os sócios. Só aceita o resultado quando: o nome da empresa confere, a cidade aparece no endereço da sede, e a página realmente lista sócios.
 3. **Geração da planilha** — monta o `decisores.csv` seguindo as colunas do modelo `template.csv`.
 
+Na interface, essas etapas sao executadas pelo botao principal e o progresso
+de cada fase e mostrado usando a classe `ProgressBarScreen`.
+
+---
+
+## Gerar executavel no Windows (.exe)
+
+Se voce quiser distribuir a interface sem precisar abrir Python manualmente,
+voce pode gerar um executavel com **PyInstaller**.
+
+### 1) Preparar ambiente
+
+No terminal, dentro da pasta do projeto:
+
+```powershell
+python -m venv venv
+venv\Scripts\python.exe -m pip install --upgrade pip
+venv\Scripts\python.exe -m pip install -r requirements.txt
+venv\Scripts\python.exe -m playwright install chromium
+venv\Scripts\python.exe -m pip install pyinstaller
+```
+
+### 2) Gerar o executavel da interface
+
+```powershell
+venv\Scripts\pyinstaller.exe --noconfirm --clean --windowed --name LeadScraperUI app_gui.py
+```
+
+### 3) Onde fica o .exe
+
+O executavel sera criado em:
+
+- `dist/LeadScraperUI/LeadScraperUI.exe`
+
+### 4) Arquivos que precisam acompanhar o .exe
+
+Para o app funcionar fora da maquina de desenvolvimento, mantenha na mesma
+estrutura (ao lado do executavel, ou em pasta conhecida pelo app):
+
+- `.env` (ou pelo menos os caminhos padrao que voce quer usar);
+- `template.csv`;
+- o CSV de input (ex.: `apollo.csv`).
+
+> Observacao: o Playwright precisa do navegador Chromium instalado para o mesmo
+> ambiente onde o app sera executado.
+
 ### Arquivos do projeto
 
 | Arquivo | Para que serve |
 | --- | --- |
 | [`main.py`](main.py) | O programa em si. |
+| [`app_gui.py`](app_gui.py) | Interface grafica em CustomTkinter com seletores e botao de execucao. |
+| [`ProgressBarScreen.py`](ProgressBarScreen.py) | Janela de barra de progresso por etapa. |
 | [`run.bat`](run.bat) | O comando que instala tudo e executa **no Windows** (dê duplo clique). |
 | [`run.sh`](run.sh) | O comando que instala tudo e executa **no Mac/Linux**. |
+| [`run_gui.bat`](run_gui.bat) | Script para abrir a interface grafica no Windows. |
+| [`run_gui.sh`](run_gui.sh) | Script para abrir a interface grafica no Mac/Linux. |
 | [`requirements.txt`](requirements.txt) | Lista de componentes que o programa precisa. |
 | [`.env_example`](.env_example) | Modelo das configurações. |
 | `apollo.csv` | **Entrada** — sua lista de empresas (você fornece). |
