@@ -3,6 +3,7 @@ import re
 import sys
 import unicodedata
 import urllib.parse
+from typing import Callable, Optional
 
 import pandas as pd
 from dotenv import load_dotenv
@@ -18,7 +19,7 @@ def _env_bool(nome, padrao=False):
     valor = os.getenv(nome)
     if valor is None:
         return padrao
-    return valor.strip().lower() in ("1", "true", "yes", "sifm", "y", "s")
+    return valor.strip().lower() in ("1", "true", "yes", "sim", "y", "s")
 
 
 # ---- Arquivos ----
@@ -61,10 +62,9 @@ PAGE_TIMEOUT_MS = int(os.getenv("PAGE_TIMEOUT_MS", "60000"))
 SEARCH_RESULTS_TIMEOUT_MS = int(os.getenv("SEARCH_RESULTS_TIMEOUT_MS", "15000"))
 SOCIO_TIMEOUT_MS = int(os.getenv("SOCIO_TIMEOUT_MS", "20000"))
 
-# empresas_dict = { 'empresa': [link1, link2, link3] }
-empresas_dict = {}
-# cidades_dict = { 'empresa': 'cidade do csv' }  -> usado para comparar com o site
-cidades_dict = {}
+def caminhos_padrao():
+    """Retorna os caminhos padrao carregados do .env."""
+    return INPUT_CSV, TEMPLATE_CSV, OUTPUT_CSV
 
 def normalizar(texto):
     """Tira acentos e deixa minusculo, para comparar sem depender da formatacao."""
@@ -166,18 +166,19 @@ def extrair_socios_e_cidade(page, link, target_name, target_city):
     return socios
 
 
-def verificar_arquivos():
-    """Confere se os arquivos definidos nas variaveis de ambiente existem.
+def verificar_arquivos(input_csv, template_csv, output_csv):
+    """Confere se os caminhos informados para entrada/saida sao validos.
 
     INPUT_CSV e TEMPLATE_CSV precisam ser arquivos que ja existem (sao lidos).
     OUTPUT_CSV ainda nao existe (e gerado), entao verificamos so se a pasta
-    onde ele sera salvo existe. Se algo estiver errado, mostra uma mensagem
-    explicando qual variavel/arquivo ajustar e encerra o programa.
+    onde ele sera salvo existe.
+
+    Retorna uma lista de mensagens de erro. Lista vazia significa tudo valido.
     """
     erros = []
 
     # Arquivos de entrada: precisam existir como arquivo.
-    for nome_var, caminho in (("INPUT_CSV", INPUT_CSV), ("TEMPLATE_CSV", TEMPLATE_CSV)):
+    for nome_var, caminho in (("INPUT_CSV", input_csv), ("TEMPLATE_CSV", template_csv)):
         if not os.path.isfile(caminho):
             erros.append(
                 f"  - {nome_var}: o arquivo '{caminho}' nao foi encontrado.\n"
@@ -186,26 +187,56 @@ def verificar_arquivos():
             )
 
     # Arquivo de saida: o arquivo nao existe ainda, mas a pasta de destino precisa existir.
-    pasta_saida = os.path.dirname(os.path.abspath(OUTPUT_CSV))
+    pasta_saida = os.path.dirname(os.path.abspath(output_csv))
     if not os.path.isdir(pasta_saida):
         erros.append(
             f"  - OUTPUT_CSV: a pasta de destino '{pasta_saida}' nao existe.\n"
             f"    Crie a pasta ou ajuste a variavel OUTPUT_CSV no .env para um caminho valido."
         )
 
+    return erros
+
+
+def _validar_arquivos_ou_erro(input_csv, template_csv, output_csv):
+    erros = verificar_arquivos(input_csv, template_csv, output_csv)
     if erros:
-        print("ERRO: nao foi possivel iniciar porque ha problemas com os arquivos:\n")
-        print("\n".join(erros))
-        print("\nCorrija os caminhos e rode novamente.")
-        sys.exit(1)
+        raise FileNotFoundError(
+            "ERRO: nao foi possivel iniciar porque ha problemas com os arquivos:\n\n"
+            + "\n".join(erros)
+            + "\n\nCorrija os caminhos e rode novamente."
+        )
 
 
-def main():
-    verificar_arquivos()
+def processar_empresas(
+    input_csv=None,
+    template_csv=None,
+    output_csv=None,
+    progress_callback: Optional[Callable[[str, int, int, str], None]] = None,
+    stage_callback: Optional[Callable[[str, int, str], None]] = None,
+    use_tqdm=True,
+    google_delay_ms=None,
+    links_por_empresa=None,
+):
+    """Executa o pipeline completo e retorna (caminho_saida, total_linhas)."""
+    input_csv = input_csv or INPUT_CSV
+    template_csv = template_csv or TEMPLATE_CSV
+    output_csv = output_csv or OUTPUT_CSV
+    google_delay_ms = GOOGLE_DELAY_MS if google_delay_ms is None else int(google_delay_ms)
+    links_por_empresa = LINKS_POR_EMPRESA if links_por_empresa is None else int(links_por_empresa)
 
-    dataframe = pd.read_csv(INPUT_CSV)
-    empresas = dataframe[[COL_NOME, COL_CIDADE, COL_WEBSITE]]
+    _validar_arquivos_ou_erro(input_csv, template_csv, output_csv)
 
+    empresas = pd.read_csv(
+        input_csv,
+        usecols=[COL_NOME, COL_CIDADE, COL_WEBSITE],
+        dtype=str,
+        keep_default_na=False,
+    )
+
+    # empresas_dict = { 'empresa': [link1, link2, link3] }
+    empresas_dict = {}
+    # cidades_dict = { 'empresa': 'cidade do csv' }  -> usado para comparar com o site
+    cidades_dict = {}
     # sites_dict = { 'empresa': 'website do csv' } -> levado para a planilha final
     sites_dict = {}
 
@@ -223,32 +254,62 @@ def main():
         page = ctx.new_page()
 
         # ETAPA 1: busca no Google e preenche empresas_dict / cidades_dict
-        linhas_empresas = list(empresas.iterrows())
-        barra_busca = tqdm(linhas_empresas, desc="Etapa 1/2 - Buscando links", unit="empresa")
-        for _, linha in barra_busca:
-            nome = str(linha[COL_NOME])
-            cidade = str(linha[COL_CIDADE])
-            site = str(linha[COL_WEBSITE])
+        total_empresas = len(empresas)
+        if stage_callback:
+            stage_callback("etapa_busca", total_empresas, "Etapa 1/3 - Buscando links")
+
+        iter_busca = empresas.itertuples(index=False, name=None)
+        if use_tqdm:
+            iter_busca = tqdm(iter_busca, total=total_empresas, desc="Etapa 1/3 - Buscando links", unit="empresa")
+
+        cache_links_por_nome = {}
+
+        for indice, (nome, cidade, site) in enumerate(iter_busca, start=1):
+            nome = str(nome)
+            cidade = str(cidade)
+            site = str(site)
             sites_dict[nome] = site
             termo = f"{nome} {SEARCH_QUERY_SUFFIX}"
-            barra_busca.set_postfix_str(nome[:40])
-            try:
-                links = buscar_google(page, termo)
-                empresas_dict[nome] = links
-                cidades_dict[nome] = cidade
-            except Exception:
-                empresas_dict[nome] = []
-                cidades_dict[nome] = cidade
-            page.wait_for_timeout(GOOGLE_DELAY_MS)  # pausa para nao ser bloqueado pelo Google
+
+            if use_tqdm:
+                iter_busca.set_postfix_str(nome[:40])
+
+            if nome in cache_links_por_nome:
+                links = cache_links_por_nome[nome]
+            else:
+                try:
+                    links = buscar_google(page, termo, n=links_por_empresa)
+                except Exception:
+                    links = []
+                cache_links_por_nome[nome] = links
+
+            empresas_dict[nome] = links
+            cidades_dict[nome] = cidade
+
+            if progress_callback:
+                progress_callback("etapa_busca", indice, total_empresas, nome)
+
+            if google_delay_ms > 0:
+                page.wait_for_timeout(google_delay_ms)  # pausa para nao ser bloqueado pelo Google
 
         # ETAPA 2: para cada empresa, percorre os links ate achar um completo
         # Cada socio vira uma linha; os demais campos sao repetidos da empresa.
         # Empresas sem socio valido tambem entram, com o campo 'Decisor' vazio.
         linhas_saida = []
-        barra_extracao = tqdm(empresas_dict.items(), desc="Etapa 2/2 - Extraindo socios", unit="empresa")
-        for nome, links in barra_extracao:
+        itens_extracao = list(empresas_dict.items())
+        total_extracao = len(itens_extracao)
+        if stage_callback:
+            stage_callback("etapa_extracao", total_extracao, "Etapa 2/3 - Extraindo socios")
+
+        iter_extracao = itens_extracao
+        if use_tqdm:
+            iter_extracao = tqdm(itens_extracao, desc="Etapa 2/3 - Extraindo socios", unit="empresa")
+
+        for indice, (nome, links) in enumerate(iter_extracao, start=1):
             cidade = cidades_dict[nome]
-            barra_extracao.set_postfix_str(nome[:40])
+
+            if use_tqdm:
+                iter_extracao.set_postfix_str(nome[:40])
 
             socios_encontrados = None
             for link in links:
@@ -260,28 +321,47 @@ def main():
             if socios_encontrados:
                 for socio in socios_encontrados:
                     linhas_saida.append({
-                        'Nome Empresa': nome,
-                        'Decisor': socio,
-                        'Sites': sites_dict.get(nome, ''),
-                        'Cidade/UF': cidade,
+                        "Nome Empresa": nome,
+                        "Decisor": socio,
+                        "Sites": sites_dict.get(nome, ""),
+                        "Cidade/UF": cidade,
                     })
             else:
                 # Nenhum socio valido: mantem a empresa no CSV com Decisor vazio.
                 linhas_saida.append({
-                    'Nome Empresa': nome,
-                    'Decisor': '',
-                    'Sites': sites_dict.get(nome, ''),
-                    'Cidade/UF': cidade,
+                    "Nome Empresa": nome,
+                    "Decisor": "",
+                    "Sites": sites_dict.get(nome, ""),
+                    "Cidade/UF": cidade,
                 })
+
+            if progress_callback:
+                progress_callback("etapa_extracao", indice, total_extracao, nome)
 
         browser.close()
 
     # ETAPA 3: monta o decisores.csv replicando as colunas do template,
     # com todos os campos vazios exceto os mapeados do Apollo.
-    colunas = list(pd.read_csv(TEMPLATE_CSV, nrows=0).columns)
+    if stage_callback:
+        stage_callback("etapa_exportacao", 1, "Etapa 3/3 - Gerando arquivo final")
+
+    colunas = list(pd.read_csv(template_csv, nrows=0).columns)
     saida = pd.DataFrame(linhas_saida).reindex(columns=colunas)
-    saida.to_csv(OUTPUT_CSV, index=False)
-    print(f"\n{OUTPUT_CSV} salvo com {len(saida)} linha(s).")
+    saida.to_csv(output_csv, index=False)
+
+    if progress_callback:
+        progress_callback("etapa_exportacao", 1, 1, os.path.basename(output_csv))
+
+    return output_csv, len(saida)
+
+
+def main():
+    try:
+        caminho_saida, total_linhas = processar_empresas()
+        print(f"\n{caminho_saida} salvo com {total_linhas} linha(s).")
+    except Exception as exc:
+        print(str(exc))
+        sys.exit(1)
 
 
 if __name__ == "__main__":
