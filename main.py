@@ -280,7 +280,7 @@ def main():
     # com todos os campos vazios exceto os mapeados do Apollo.
     colunas = list(pd.read_csv(TEMPLATE_CSV, nrows=0).columns)
     saida = pd.DataFrame(linhas_saida).reindex(columns=colunas)
-    saida.to_csv(OUTPUT_CSV, index=False)
+    saida.to_csv(OUTPUT_CSV, sep=";", index=False)
     print(f"\n{OUTPUT_CSV} salvo com {len(saida)} linha(s).")
 
 
